@@ -9,7 +9,7 @@ export const revalidate = 0
 
 export default async function AdminPartidoPage({
   params,
-}: { params: { id: string; partidoId: string } }) {
+}: { params: Promise<{ id: string; partidoId: string }> }) {
   const { id, partidoId } = await params
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -35,7 +35,6 @@ export default async function AdminPartidoPage({
     <div className="min-h-screen bg-brand-black">
       <Navbar />
       <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-24 pb-16">
-        {/* Breadcrumb */}
         <div className="flex items-center gap-2 text-xs text-zinc-600 mb-8">
           <Link href="/admin/torneos" className="hover:text-zinc-400 transition-colors">Torneos</Link>
           <ChevronRight size={12} />

@@ -4,10 +4,11 @@ import { revalidatePath } from 'next/cache'
 
 export type BracketType = 'single_elim' | 'groups' | 'groups_then_elim'
 
+interface Team { id: string; name: string }
+
 export async function generateBracket(tournamentId: string, category: string, type: BracketType) {
   const supabase = await createClient()
 
-  // Get approved teams for this category
   const { data: regs } = await supabase
     .from('registrations')
     .select('team_id, teams(id, name)')
@@ -17,9 +18,11 @@ export async function generateBracket(tournamentId: string, category: string, ty
 
   if (!regs || regs.length < 2) return { error: 'Se necesitan al menos 2 equipos aprobados' }
 
-  const teams = regs.map(r => r.teams as { id: string; name: string })
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const teams: Team[] = (regs as any[])
+    .map((r: any) => r.teams)
+    .filter((t: any) => t !== null && typeof t === 'object' && 'id' in t) as Team[]
 
-  // Delete existing bracket + matches for this tournament/category
   const { data: existingBracket } = await supabase
     .from('brackets')
     .select('id')
@@ -42,24 +45,19 @@ export async function generateBracket(tournamentId: string, category: string, ty
 }
 
 async function generateSingleElim(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: any,
   tournamentId: string,
   category: string,
-  teams: { id: string; name: string }[],
+  teams: Team[],
   type: BracketType,
 ) {
-  // Shuffle teams
-  const shuffled = [...teams].sort(() => Math.random() - 0.5)
-
-  // Pad to power of 2
-  const size  = nextPowerOf2(shuffled.length)
-  const byes  = size - shuffled.length
-  const padded = [...shuffled, ...Array(byes).fill(null)]
-
-  // Build bracket structure
+  const shuffled  = [...teams].sort(() => Math.random() - 0.5)
+  const size      = nextPowerOf2(shuffled.length)
+  const byes      = size - shuffled.length
+  const padded    = [...shuffled, ...Array(byes).fill(null)] as (Team | null)[]
   const structure = buildElimStructure(padded)
 
-  // Create bracket record
   const { data: bracket, error: bErr } = await supabase
     .from('brackets')
     .insert({ tournament_id: tournamentId, category, type, structure })
@@ -68,27 +66,25 @@ async function generateSingleElim(
 
   if (bErr) return { error: bErr.message }
 
-  // Create round 1 matches
-  const matchRows = []
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const matchRows: any[] = []
   for (let i = 0; i < padded.length; i += 2) {
     const teamA = padded[i]
     const teamB = padded[i + 1]
-    if (!teamA) continue // bye slot
-
+    if (!teamA) continue
     matchRows.push({
       tournament_id: tournamentId,
       bracket_id:    bracket.id,
-      team_a_id:     teamA?.id ?? null,
+      team_a_id:     teamA.id,
       team_b_id:     teamB?.id ?? null,
       round:         'Ronda 1',
-      status:        teamB ? 'scheduled' : 'finished', // auto-advance bye
+      status:        teamB ? 'scheduled' : 'finished',
       score_a:       teamB ? 0 : 1,
       score_b:       0,
       category,
     })
   }
 
-  // Create placeholder matches for subsequent rounds
   const totalRounds = Math.log2(size)
   for (let round = 2; round <= totalRounds; round++) {
     const matchesInRound = size / Math.pow(2, round)
@@ -117,16 +113,16 @@ async function generateSingleElim(
 }
 
 async function generateGroups(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: any,
   tournamentId: string,
   category: string,
-  teams: { id: string; name: string }[],
+  teams: Team[],
 ) {
   const shuffled   = [...teams].sort(() => Math.random() - 0.5)
-  const groupSize  = shuffled.length <= 8 ? 4 : shuffled.length <= 12 ? 3 : 4
+  const groupSize  = shuffled.length <= 8 ? 4 : 3
   const groupCount = Math.ceil(shuffled.length / groupSize)
-
-  const groups: { id: string; name: string }[][] = Array.from({ length: groupCount }, () => [])
+  const groups: Team[][] = Array.from({ length: groupCount }, () => [])
   shuffled.forEach((t, i) => groups[i % groupCount].push(t))
 
   const structure = { groups: groups.map((g, i) => ({ name: `Grupo ${String.fromCharCode(65 + i)}`, teams: g })) }
@@ -138,8 +134,8 @@ async function generateGroups(
 
   if (bErr) return { error: bErr.message }
 
-  // Round-robin within each group
-  const matchRows = []
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const matchRows: any[] = []
   for (let g = 0; g < groups.length; g++) {
     const grp   = groups[g]
     const label = `Grupo ${String.fromCharCode(65 + g)}`
@@ -167,7 +163,6 @@ async function generateGroups(
   return { success: true, bracketId: bracket.id }
 }
 
-// ── Helpers ──────────────────────────────────────────────────────────────
 function nextPowerOf2(n: number) {
   let p = 1
   while (p < n) p *= 2
@@ -182,7 +177,7 @@ function getRoundLabel(round: number, totalRounds: number): string {
   return `Ronda ${round}`
 }
 
-function buildElimStructure(teams: ({ id: string; name: string } | null)[]) {
+function buildElimStructure(teams: (Team | null)[]) {
   const rounds = []
   let current  = teams
   let roundNum = 1

@@ -8,13 +8,14 @@ import { ChevronRight, Zap } from 'lucide-react'
 
 export const revalidate = 0
 
-export default async function AdminBracketsPage({ params }: { params: { id: string } }) {
+export default async function AdminBracketsPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
   const { data: t } = await supabase
-    .from('tournaments').select('*').eq('id', params.id).single()
+    .from('tournaments').select('*').eq('id', id).single()
   if (!t) notFound()
 
   const { data: registrations } = await supabase

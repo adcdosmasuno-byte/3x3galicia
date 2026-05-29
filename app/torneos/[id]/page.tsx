@@ -13,13 +13,14 @@ import {
 
 export const revalidate = 30
 
-export default async function TorneoPage({ params }: { params: { id: string } }) {
+export default async function TorneoPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const supabase = await createClient()
 
   const { data: t } = await supabase
     .from('tournaments')
     .select('*')
-    .eq('id', params.id)
+    .eq('id', id)
     .neq('status', 'draft')
     .single()
 

@@ -6,13 +6,14 @@ import { TournamentForm } from '@/components/tournament/TournamentForm'
 import { TournamentStatusControl } from './TournamentStatusControl'
 import { ChevronRight } from 'lucide-react'
 
-export default async function EditarTorneoPage({ params }: { params: { id: string } }) {
+export default async function EditarTorneoPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
   const { data: t } = await supabase
-    .from('tournaments').select('*').eq('id', params.id).single()
+    .from('tournaments').select('*').eq('id', id).single()
   if (!t) notFound()
 
   return (

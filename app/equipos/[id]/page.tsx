@@ -8,13 +8,14 @@ import { MapPin, Trophy, BarChart2, Users, Calendar, ChevronRight } from 'lucide
 
 export const revalidate = 120
 
-export default async function EquipoPage({ params }: { params: { id: string } }) {
+export default async function EquipoPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const supabase = await createClient()
 
   const { data: team } = await supabase
     .from('teams')
     .select('*, rankings(*)')
-    .eq('id', params.id)
+    .eq('id', id)
     .single()
 
   if (!team) notFound()

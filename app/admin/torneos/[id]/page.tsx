@@ -9,7 +9,8 @@ import {
 import { Navbar } from '@/components/shared/Navbar'
 import { ApproveRegistrationButton } from './ApproveRegistrationButton'
 
-export default async function AdminTournamentPage({ params }: { params: { id: string } }) {
+export default async function AdminTournamentPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
@@ -17,7 +18,7 @@ export default async function AdminTournamentPage({ params }: { params: { id: st
   const { data: tournament } = await supabase
     .from('tournaments')
     .select('*')
-    .eq('id', params.id)
+    .eq('id', id)
     .single()
 
   if (!tournament) redirect('/admin/torneos')
@@ -25,13 +26,13 @@ export default async function AdminTournamentPage({ params }: { params: { id: st
   const { data: registrations } = await supabase
     .from('registrations')
     .select('*, teams(id, name, logo_url, city), players(id, full_name, number)')
-    .eq('tournament_id', params.id)
+    .eq('tournament_id', id)
     .order('created_at', { ascending: false })
 
   const { data: matches } = await supabase
     .from('matches')
     .select('*, team_a:teams!matches_team_a_id_fkey(name), team_b:teams!matches_team_b_id_fkey(name)')
-    .eq('tournament_id', params.id)
+    .eq('tournament_id', id)
     .order('scheduled_at', { ascending: true })
 
   const pending  = registrations?.filter(r => r.status === 'pending')  ?? []
@@ -55,11 +56,11 @@ export default async function AdminTournamentPage({ params }: { params: { id: st
             <p className="text-zinc-500 mt-1">{tournament.city} · {formatDate(tournament.date_start)}</p>
           </div>
           <div className="flex gap-2">
-            <Link href={`/admin/torneos/${params.id}/editar`}
+            <Link href={`/admin/torneos/${id}/editar`}
                   className="btn-secondary text-sm py-2.5 px-5 flex items-center gap-2">
               <Settings size={15} /> Editar
             </Link>
-            <Link href={`/admin/torneos/${params.id}/partidos/nuevo`}
+            <Link href={`/admin/torneos/${id}/partidos/nuevo`}
                   className="btn-primary text-sm py-2.5 px-5 flex items-center gap-2">
               <Plus size={15} /> Partido
             </Link>
@@ -146,7 +147,7 @@ export default async function AdminTournamentPage({ params }: { params: { id: st
               <h2 className="heading-section text-xl text-white flex items-center gap-2">
                 <Trophy size={18} className="text-brand-orange" /> Partidos
               </h2>
-              <Link href={`/admin/torneos/${params.id}/partidos`}
+              <Link href={`/admin/torneos/${id}/partidos`}
                     className="text-sm text-zinc-500 hover:text-white flex items-center gap-1 transition-colors">
                 Ver todos <ArrowRight size={14} />
               </Link>
@@ -155,7 +156,7 @@ export default async function AdminTournamentPage({ params }: { params: { id: st
             {(!matches || matches.length === 0) ? (
               <div className="card p-8 text-center">
                 <p className="text-zinc-500 text-sm mb-4">No hay partidos creados</p>
-                <Link href={`/admin/torneos/${params.id}/brackets`}
+                <Link href={`/admin/torneos/${id}/brackets`}
                       className="btn-primary text-sm py-2.5 px-5 inline-flex items-center gap-2">
                   <Zap size={15} /> Generar bracket
                 </Link>
@@ -165,7 +166,7 @@ export default async function AdminTournamentPage({ params }: { params: { id: st
                 {matches.slice(0, 6).map(match => {
                   const s = STATUS_LABELS[match.status]
                   return (
-                    <Link key={match.id} href={`/admin/torneos/${params.id}/partidos/${match.id}`}
+                    <Link key={match.id} href={`/admin/torneos/${id}/partidos/${match.id}`}
                           className="card-hover flex items-center gap-4 p-4">
                       <div className="flex-1 grid grid-cols-3 items-center gap-2 text-sm">
                         <span className="text-right font-display font-700 text-white truncate">

@@ -8,13 +8,14 @@ import { ChevronRight, Plus, Clock } from 'lucide-react'
 
 export const revalidate = 0
 
-export default async function AdminPartidosPage({ params }: { params: { id: string } }) {
+export default async function AdminPartidosPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
   const { data: t } = await supabase
-    .from('tournaments').select('*').eq('id', params.id).single()
+    .from('tournaments').select('*').eq('id', id).single()
   if (!t) notFound()
 
   const { data: matches } = await supabase
@@ -25,7 +26,7 @@ export default async function AdminPartidosPage({ params }: { params: { id: stri
       team_b:teams!matches_team_b_id_fkey(id, name, logo_url),
       tournaments(name, city)
     `)
-    .eq('tournament_id', params.id)
+    .eq('tournament_id', id)
     .order('scheduled_at', { ascending: true })
 
   const live      = matches?.filter(m => m.status === 'live')      ?? []
